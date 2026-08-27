@@ -59,7 +59,7 @@ public class CompressorTests
         float loud = Compressor.DbToLinear(-4f);
 
         float previous = 0f;
-        for (int i = 0; i < 200; i++)
+        for (int i = 0; i < 2000; i++)
         {
             compressor.ProcessSample(loud);
             Assert.True(compressor.GainReductionDb <= previous + 1e-4f);
