@@ -13,6 +13,7 @@ namespace ConnectMixer.App.ViewModels;
 
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly AudioDeviceService _deviceService = new();
     private readonly AudioEngineHost _host;
     private readonly DispatcherTimer _meterTimer;
@@ -140,6 +141,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnDeviceFailed(object? sender, AudioEngineError error)
     {
+        // キャプチャ／再生の停止通知はオーディオ側のスレッドから届くため UI スレッドへ渡す。
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(() => OnDeviceFailed(sender, error));
+            return;
+        }
+
         if (error.Kind == AudioEndpointKind.Input)
         {
             Channels[error.Index].ErrorMessage = error.Message;

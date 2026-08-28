@@ -36,9 +36,15 @@ public sealed class OutputBusPlayer : IDisposable
 
         var output = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: true, LatencyMs);
         output.Init(chain);
+
+        var instance = new OutputBusPlayer(output, buffer);
+        output.PlaybackStopped += instance.OnPlaybackStopped;
         output.Play();
-        return new OutputBusPlayer(output, buffer);
+        return instance;
     }
+
+    /// <summary>デバイス切断などで再生が止まったときに通知する。</summary>
+    public event EventHandler<string>? Stopped;
 
     /// <summary>バッファ済みの再生待ち時間。ミックススレッドの供給ペース調整に使う。</summary>
     public TimeSpan BufferedDuration => _disposed ? TimeSpan.Zero : _buffer.BufferedDuration;
@@ -51,11 +57,19 @@ public sealed class OutputBusPlayer : IDisposable
         _buffer.AddSamples(_transferBuffer, 0, sampleCount * sizeof(float));
     }
 
+    private void OnPlaybackStopped(object? sender, StoppedEventArgs e)
+    {
+        if (_disposed) return;
+
+        Stopped?.Invoke(this, e.Exception?.Message ?? "再生が停止しました（デバイス切断の可能性）");
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
 
+        _output.PlaybackStopped -= OnPlaybackStopped;
         try
         {
             _output.Stop();

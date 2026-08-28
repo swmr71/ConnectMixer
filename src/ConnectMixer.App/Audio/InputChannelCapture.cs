@@ -22,6 +22,9 @@ public sealed class InputChannelCapture : IDisposable
 
     public string? ErrorMessage { get; private set; }
 
+    /// <summary>デバイス切断などでキャプチャが止まったときに通知する。</summary>
+    public event EventHandler<string>? Stopped;
+
     public static InputChannelCapture Start(MMDevice device)
     {
         var capture = new WasapiCapture(device) { ShareMode = AudioClientShareMode.Shared };
@@ -45,6 +48,7 @@ public sealed class InputChannelCapture : IDisposable
 
         var instance = new InputChannelCapture(capture, buffer, chain);
         capture.DataAvailable += instance.OnDataAvailable;
+        capture.RecordingStopped += instance.OnRecordingStopped;
         capture.StartRecording();
         return instance;
     }
@@ -78,12 +82,21 @@ public sealed class InputChannelCapture : IDisposable
         }
     }
 
+    private void OnRecordingStopped(object? sender, StoppedEventArgs e)
+    {
+        if (_disposed) return;
+
+        ErrorMessage = e.Exception?.Message ?? "キャプチャが停止しました（デバイス切断の可能性）";
+        Stopped?.Invoke(this, ErrorMessage);
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
 
         _capture.DataAvailable -= OnDataAvailable;
+        _capture.RecordingStopped -= OnRecordingStopped;
         try
         {
             _capture.StopRecording();

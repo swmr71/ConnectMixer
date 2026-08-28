@@ -67,7 +67,10 @@ public sealed class AudioEngineHost : IDisposable
 
             try
             {
-                _captures[channel] = InputChannelCapture.Start(device);
+                var capture = InputChannelCapture.Start(device);
+                capture.Stopped += (_, message) =>
+                    DeviceFailed?.Invoke(this, new AudioEngineError(AudioEndpointKind.Input, channel, message));
+                _captures[channel] = capture;
                 _inputBuffers[channel] = new float[BlockSize];
             }
             catch (Exception ex)
@@ -91,7 +94,10 @@ public sealed class AudioEngineHost : IDisposable
 
             try
             {
-                _players[bus] = OutputBusPlayer.Start(device);
+                var player = OutputBusPlayer.Start(device);
+                player.Stopped += (_, message) =>
+                    DeviceFailed?.Invoke(this, new AudioEngineError(AudioEndpointKind.Output, bus, message));
+                _players[bus] = player;
             }
             catch (Exception ex)
             {
