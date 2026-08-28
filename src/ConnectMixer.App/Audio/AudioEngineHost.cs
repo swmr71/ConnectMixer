@@ -7,11 +7,12 @@ public sealed class AudioEngineHost : IDisposable
 {
     private const int BlockSize = 256;
 
-    /// この残量を下回ったバスがあればミックスを 1 ブロック進める。全体遅延を数十ms に収めるための目標値。
-    private static readonly TimeSpan TargetBuffer = TimeSpan.FromMilliseconds(25);
+    /// この残量を下回ったバスがあればミックスを 1 ブロック進める。
+    /// Bluetooth 出力の書き込み余裕を確保するため、有線向けの理論最小値より広めに取っている。
+    private static readonly TimeSpan TargetBuffer = TimeSpan.FromMilliseconds(60);
 
     /// 再生が停滞したバス（デバイス切断など）へ書き続けて遅延が伸びるのを防ぐ上限。
-    private static readonly TimeSpan MaxBuffer = TimeSpan.FromMilliseconds(150);
+    private static readonly TimeSpan MaxBuffer = TimeSpan.FromMilliseconds(300);
 
     private readonly AudioDeviceService _devices;
     private readonly InputChannelCapture?[] _captures;

@@ -8,7 +8,10 @@ namespace ConnectMixer.App.Audio;
 /// <summary>ミキサーが書き込んだバス出力を 1 台のレンダーデバイスへ流す。</summary>
 public sealed class OutputBusPlayer : IDisposable
 {
-    private const int LatencyMs = 20;
+    // Bluetooth（HFP/A2DP）は無線区間のバッファリングがあるため、有線相当の
+    // 20ms 目標では書き込みが追い付かずアンダーランして音がプチプチ切れる。
+    // 実測でクラックリングが出たため、無線デバイスも安定する値まで引き上げている。
+    private const int LatencyMs = 100;
 
     private readonly WasapiOut _output;
     private readonly BufferedWaveProvider _buffer;
@@ -27,7 +30,7 @@ public sealed class OutputBusPlayer : IDisposable
         var format = WaveFormat.CreateIeeeFloatWaveFormat(MixerConstants.SampleRate, 1);
         var buffer = new BufferedWaveProvider(format)
         {
-            BufferDuration = TimeSpan.FromMilliseconds(300),
+            BufferDuration = TimeSpan.FromMilliseconds(500),
             DiscardOnBufferOverflow = true,
             ReadFully = true,
         };
