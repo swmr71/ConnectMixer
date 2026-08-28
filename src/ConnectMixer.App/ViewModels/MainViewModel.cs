@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using ConnectMixer.App.Audio;
 using ConnectMixer.Core.Dsp;
 using ConnectMixer.Core.Mixing;
+using ConnectMixer.Core.Model;
 using ConnectMixer.Core.Persistence;
 using Microsoft.Win32;
 
@@ -32,6 +33,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SelectedChannel = Channels[0];
 
         RefreshDevices();
+        RestoreLastSession();
         _host.Start();
 
         _meterTimer = new DispatcherTimer(DispatcherPriority.Background)
@@ -105,19 +107,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            Engine.ApplyPreset(PresetStore.Load(dialog.FileName));
-
-            foreach (var channel in Channels)
-            {
-                channel.RefreshFromState();
-                _host.SetInputDevice(channel.Index, Engine.Channels[channel.Index].DeviceId);
-            }
-            foreach (var bus in Buses)
-            {
-                bus.RefreshFromState();
-                _host.SetOutputDevice(bus.Index, Engine.Buses[bus.Index].DeviceId);
-            }
-
+            ApplyPreset(PresetStore.Load(dialog.FileName));
             StatusMessage = $"プリセットを読み込みました: {dialog.FileName}";
         }
         catch (Exception ex)
@@ -125,6 +115,57 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             StatusMessage = $"読み込みに失敗しました: {ex.Message}";
         }
     }
+
+    private void ApplyPreset(MixerPreset preset)
+    {
+        Engine.ApplyPreset(preset);
+
+        foreach (var channel in Channels)
+        {
+            channel.RefreshFromState();
+            _host.SetInputDevice(channel.Index, Engine.Channels[channel.Index].DeviceId);
+        }
+        foreach (var bus in Buses)
+        {
+            bus.RefreshFromState();
+            _host.SetOutputDevice(bus.Index, Engine.Buses[bus.Index].DeviceId);
+        }
+    }
+
+    /// <summary>常時起動運用向けに、前回終了時の状態をそのまま復元する。</summary>
+    private void RestoreLastSession()
+    {
+        var path = LastSessionPath();
+        if (!File.Exists(path)) return;
+
+        try
+        {
+            ApplyPreset(PresetStore.Load(path));
+            StatusMessage = "前回の設定を復元しました";
+        }
+        catch (Exception ex)
+        {
+            // 復元に失敗しても初期状態で起動できればよい。
+            StatusMessage = $"前回の設定を復元できませんでした: {ex.Message}";
+        }
+    }
+
+    private void SaveLastSession()
+    {
+        try
+        {
+            PresetStore.Save(Engine.CapturePreset("last-session"), LastSessionPath());
+        }
+        catch (Exception)
+        {
+            // 終了処理なので保存失敗は握りつぶす。
+        }
+    }
+
+    private static string LastSessionPath() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "ConnectMixer",
+        "last-session.json");
 
     private void UpdateMeters(object? sender, EventArgs e)
     {
@@ -181,6 +222,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _meterTimer.Stop();
+        SaveLastSession();
         _host.DeviceFailed -= OnDeviceFailed;
         _host.Dispose();
         _deviceService.Dispose();
