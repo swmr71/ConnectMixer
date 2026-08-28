@@ -6,7 +6,12 @@ namespace ConnectMixer.App.Audio;
 public sealed class AudioEngineHost : IDisposable
 {
     private const int BlockSize = 256;
-    private static readonly TimeSpan TargetBuffer = TimeSpan.FromMilliseconds(60);
+
+    /// この残量を下回ったバスがあればミックスを 1 ブロック進める。全体遅延を数十ms に収めるための目標値。
+    private static readonly TimeSpan TargetBuffer = TimeSpan.FromMilliseconds(25);
+
+    /// 再生が停滞したバス（デバイス切断など）へ書き続けて遅延が伸びるのを防ぐ上限。
+    private static readonly TimeSpan MaxBuffer = TimeSpan.FromMilliseconds(150);
 
     private readonly AudioDeviceService _devices;
     private readonly InputChannelCapture?[] _captures;
@@ -138,7 +143,12 @@ public sealed class AudioEngineHost : IDisposable
 
         for (int b = 0; b < _players.Length; b++)
         {
-            _players[b]?.Write(_outputBuffers[b], BlockSize);
+            // 停滞しているバスへは書かない。捨てた分そのバスだけ音が途切れるが、
+            // 他のバスの遅延が引きずられて増えるのを避ける。
+            if (_players[b] is { } player && player.BufferedDuration < MaxBuffer)
+            {
+                player.Write(_outputBuffers[b], BlockSize);
+            }
         }
         return true;
     }

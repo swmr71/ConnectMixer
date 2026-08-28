@@ -8,7 +8,7 @@ namespace ConnectMixer.App.Audio;
 /// <summary>ミキサーが書き込んだバス出力を 1 台のレンダーデバイスへ流す。</summary>
 public sealed class OutputBusPlayer : IDisposable
 {
-    private const int LatencyMs = 40;
+    private const int LatencyMs = 20;
 
     private readonly WasapiOut _output;
     private readonly BufferedWaveProvider _buffer;
@@ -27,7 +27,7 @@ public sealed class OutputBusPlayer : IDisposable
         var format = WaveFormat.CreateIeeeFloatWaveFormat(MixerConstants.SampleRate, 1);
         var buffer = new BufferedWaveProvider(format)
         {
-            BufferDuration = TimeSpan.FromMilliseconds(400),
+            BufferDuration = TimeSpan.FromMilliseconds(300),
             DiscardOnBufferOverflow = true,
             ReadFully = true,
         };

@@ -28,7 +28,7 @@ public sealed class InputChannelCapture : IDisposable
 
         var buffer = new BufferedWaveProvider(capture.WaveFormat)
         {
-            BufferDuration = TimeSpan.FromMilliseconds(400),
+            BufferDuration = TimeSpan.FromMilliseconds(300),
             DiscardOnBufferOverflow = true,
             ReadFully = true,
         };
